@@ -1,6 +1,6 @@
 # Hyprland keybinds
 
-Generated from `~/.config/hypr/hyprland.lua` — 83 binds. Regenerate with `~/.config/hypr/scripts/keybinds.sh --write`.
+Generated from `~/.config/hypr/hyprland.lua` — 92 binds. Regenerate with `~/.config/hypr/scripts/keybinds.sh --write`.
 
 
 ## Launch & Apps
@@ -104,6 +104,11 @@ Generated from `~/.config/hypr/hyprland.lua` — 83 binds. Regenerate with `~/.c
 | `XF86AudioLowerVolume` | wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- |
 | `XF86AudioRaiseVolume` | wpctl set-volume -l 2 @DEFAULT_AUDIO_SINK@ 5%+ |
 | `XF86AudioMicMute` | wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle |
+| `XF86AudioPlay` | playerctl play-pause |
+| `XF86AudioPause` | playerctl play-pause |
+| `XF86AudioNext` | playerctl next |
+| `XF86AudioPrev` | playerctl previous |
+| `XF86AudioStop` | playerctl stop |
 | `SUPER + A` | audio-switch.sh |
 
 ## Hardware & Power
@@ -134,10 +139,14 @@ Generated from `~/.config/hypr/hyprland.lua` — 83 binds. Regenerate with `~/.c
 | Keys | Action |
 |---|---|
 | `SUPER + M` | exit |
+| `SUPER + ALT + P` | playerctl play-pause |
+| `SUPER + ALT + bracketright` | playerctl next |
+| `SUPER + ALT + bracketleft` | playerctl previous |
 | `SUPER + ALT + I` | amane ipc call awake toggle |
 | `SUPER + SHIFT + A` | ~/.cargo/bin/amane ipc call settings |
 | `SUPER + SHIFT + B` | ~/.cargo/bin/amane ipc call bar toggle |
 | `SUPER + backslash` | ~/.cargo/bin/amane ipc call media play-pause |
+| `SUPER + SHIFT + code:201` | claude.sh |
 | `SUPER + G` | group.toggle |
 | `SUPER + ALT + Tab` | group.next |
 | `SUPER + period` | emoji.sh |

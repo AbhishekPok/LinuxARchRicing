@@ -8,7 +8,8 @@
 # sub:<menu> prints OPEN<TAB>display-<menu>, which makes the launcher reopen
 # on that submenu: Resolution / Scale / Rotation are their own keyword modes.
 #
-# One external: .monitor-state (ext_left | laptop_left | mirror | laptop | external).
+# One external: .monitor-state (ext_above (default) | ext_left | laptop_left | mirror |
+# laptop | external).
 # Two or more: .monitor-state-dual (hdmi_left | hdmi_right | external) --
 # HDMI goes on one side of the laptop, USB-C/DP on the other.
 #
@@ -77,7 +78,7 @@ apply_ext() {
 
 save_state() { echo "$1" > "$STATE_FILE"; }
 save_dual() { echo "$1" > "$DUAL_FILE"; }
-layout() { local s; s=$(cat "$STATE_FILE" 2>/dev/null); echo "${s:-laptop_left}"; }
+layout() { local s; s=$(cat "$STATE_FILE" 2>/dev/null); echo "${s:-ext_above}"; }
 dual_layout() { local s; s=$(cat "$DUAL_FILE" 2>/dev/null); echo "${s:-hdmi_left}"; }
 
 read_monitors() {
@@ -110,6 +111,7 @@ ext_pos() {
         return
     fi
     case "$(layout)" in
+        ext_above)   echo "auto-center-up" ;;
         ext_left)    echo "auto-left" ;;
         laptop_left) echo "auto-right" ;;
         mirror)      echo "0x0" ;;
@@ -174,6 +176,9 @@ apply_single() {
             hm "$EXT" "disabled" "0x0" "1.0" ;;
         external)
             hm "$LAPTOP" "disabled" "0x0" "1.0" ;;
+        ext_above)
+            hm "$LAPTOP" "$LAPTOP_RES" "0x0" "$LAPTOP_SCALE"
+            apply_ext "$EXT" "auto-center-up" ;;
         ext_left)
             apply_ext "$EXT" "auto-left"
             hm "$LAPTOP" "$LAPTOP_RES" "0x0" "$LAPTOP_SCALE" ;;
@@ -217,6 +222,7 @@ menu() {
                 row "Externals only (laptop off)$(mark "$cur" external)" dual:external
             else
                 local cur; cur=$(layout)
+                row "External above$(mark "$cur" ext_above)" layout:ext_above
                 row "External left$(mark "$cur" ext_left)" layout:ext_left
                 row "Laptop left$(mark "$cur" laptop_left)" layout:laptop_left
                 row "Mirror$(mark "$cur" mirror)" layout:mirror
@@ -256,6 +262,11 @@ pick() {
                 hdmi_right) notify-send -u low -t 2000 "🖵💻🖵 Extended" "USB-C left, Laptop, HDMI right" ;;
                 external)   notify-send -u low -t 2000 "🖵🖵 Externals only" "Laptop panel off" ;;
             esac
+            ;;
+        layout:ext_above)
+            save_state "ext_above"
+            apply_single
+            notify-send -u low -t 2000 "🖵 Extended" "$EXT_DESC above, Laptop below"
             ;;
         layout:ext_left)
             save_state "ext_left"

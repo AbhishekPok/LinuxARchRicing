@@ -1,6 +1,6 @@
 //! The macOS-style menu bar ("Graphite Glass", 12 Nov 2026).
 //!
-//!   left    logo (utility panel), focused app, this screen's workspace dots
+//!   left    logo (utility panel; laptop screen only), focused app, this screen's workspace dots
 //!   centre  kept EMPTY: the island hangs there as a notch, so nothing in the
 //!           bar may ever be drawn inside `NOTCH_SLOT`
 //!   right   ops chips (aws / kube / vpn / ssh), cpu+mem, network, battery,
@@ -285,13 +285,18 @@ fn hit(content: impl Widget + 'static, pad: f32, fill: Color) -> Rectangle {
 
 fn left_items(monitor: &str, p: &crate::theme::Palette) -> Vec<Item> {
     let here = monitor.to_string();
-    let logo = hit(symbols::mark(p.foreground), 4.0, Color::TRANSPARENT)
-        .cursor(Pointer)
-        .on_click(move |button| {
+    let logo = hit(symbols::mark(p.foreground), 4.0, Color::TRANSPARENT);
+    // On an external (while the laptop panel is on) the logo is decoration:
+    // externals carry only the title bar, the utility panel lives on the laptop.
+    let logo = if crate::auxiliary::utility_screen(Some(here.clone())).as_deref() == Some(monitor) {
+        logo.cursor(Pointer).on_click(move |button| {
             if matches!(button, Button::Left) {
                 crate::auxiliary::command_on(&here, &["utility".to_string()]);
             }
-        });
+        })
+    } else {
+        logo
+    };
     let app = Text::new(ActiveWindow::read().label.clone())
         .size(13.0)
         .weight(Weight::Bold)

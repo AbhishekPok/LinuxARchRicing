@@ -226,15 +226,30 @@ pub fn command_on(monitor: &str, args: &[String]) -> String {
     command_at(Some(monitor.to_string()), args)
 }
 
+/// The screen the screenshot/power panel opens on: never an external while
+/// the laptop panel is on (externals keep only the title bar), else `focused`.
+pub(crate) fn utility_screen(focused: Option<String>) -> Option<String> {
+    let workspaces = amane::Workspaces::read();
+    let outputs: Vec<&str> = workspaces.list().iter().filter_map(|w| w.output()).collect();
+    pick_utility_screen(focused, &outputs)
+}
+fn pick_utility_screen(focused: Option<String>, outputs: &[&str]) -> Option<String> {
+    if focused.as_deref().is_some_and(internal) {
+        return focused;
+    }
+    outputs.iter().find(|o| internal(o)).map(|o| o.to_string()).or(focused)
+}
 fn command_at(focused: Option<String>, args: &[String]) -> String {
-    let mut state = Auxiliary::write();
     let requested = args.first().map(String::as_str);
-    // An IPC open has no edge behind it, so aim it at the screen in use;
-    // otherwise every monitor would draw the same modal.
     let utility = matches!(
         requested,
         Some("utility" | "screenshot" | "power" | "session" | "sessions")
     );
+    // resolved before taking the Auxiliary lock (it reads Workspaces)
+    let focused = if utility { utility_screen(focused) } else { focused };
+    let mut state = Auxiliary::write();
+    // An IPC open has no edge behind it, so aim it at the screen in use;
+    // otherwise every monitor would draw the same modal.
     if utility || requested == Some("search") {
         state.origin = focused;
     }
@@ -1258,6 +1273,10 @@ fn sensors(sw: f32, sh: f32) -> [(Kind, f32, f32, f32, f32); 2] {
         (Kind::Utility, sw * 0.78, sh - 4.0, sw * 0.22, 4.0),
     ]
 }
+/// The laptop's own panel (eDP/LVDS/DSI connector), as opposed to an external.
+pub(crate) fn internal(monitor: &str) -> bool {
+    ["eDP", "LVDS", "DSI"].iter().any(|p| monitor.starts_with(p))
+}
 fn modal_active(s: &Auxiliary, p: f32) -> bool {
     !s.busy
         && (s.open || p > 0.001 || s.pending.is_some() || s.closing_search.is_some())
@@ -1315,6 +1334,12 @@ pub fn view(monitor: &str) -> LayerWindow {
         ));
     }
     for (kind, x, y, w, h) in sensors {
+        // External screens get no hover strips: with the monitor stacked
+        // above the laptop, its bottom edge is where the cursor crosses.
+        // SUPER+X, SUPER+Space and the bar buttons still work on any screen.
+        if !internal(monitor) {
+            break;
+        }
         if !s.busy && crate::edge_activation::enabled(edge_name(kind)) {
             input.push(area(x, y, w, h));
             widgets.push(Box::new(
@@ -1542,6 +1567,23 @@ mod tests {
             assert_eq!(y + h, 1080.0);
             assert!(x > 0.0 && x + w <= 1920.0);
         }
+    }
+    #[test]
+    fn utility_never_opens_on_an_external_while_the_laptop_is_on() {
+        let both = ["eDP-1", "HDMI-A-1", "HDMI-A-1"];
+        let on = |f: &str| pick_utility_screen(Some(f.to_string()), &both);
+        assert_eq!(on("HDMI-A-1").as_deref(), Some("eDP-1"));
+        assert_eq!(on("eDP-1").as_deref(), Some("eDP-1"));
+        assert_eq!(pick_utility_screen(None, &both).as_deref(), Some("eDP-1"));
+        // laptop panel off: the external is the only place left
+        let alone = pick_utility_screen(Some("HDMI-A-1".into()), &["HDMI-A-1"]);
+        assert_eq!(alone.as_deref(), Some("HDMI-A-1"));
+    }
+    #[test]
+    fn only_the_laptop_panel_is_internal() {
+        assert!(internal("eDP-1"));
+        assert!(!internal("HDMI-A-1"));
+        assert!(!internal("DP-1"));
     }
     #[test]
     fn leaving_edge_schedules_hide_without_resetting_query() {

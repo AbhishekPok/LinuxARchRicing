@@ -28,6 +28,9 @@ end
 -- "0x0" on BOTH outputs, so every reload stacked the external on top of the
 -- laptop and any arrangement chosen from monitor-switch.sh was lost.
 --
+-- One external defaults to ext_above (centred above the laptop); two or more
+-- go left and right (see below).
+--
 -- auto-left / auto-right let Hyprland compute the offset itself, so there is
 -- no logical-width arithmetic to keep in sync with resolution or scale.
 --
@@ -66,7 +69,7 @@ end
 
 local externals = connected_externals()
 local EXT = externals[1] or "HDMI-A-1"
-local layout = read_state(".monitor-state", "laptop_left")
+local layout = read_state(".monitor-state", "ext_above")
 
 if #externals >= 2 then
     local dual = read_state(".monitor-state-dual", "hdmi_left")
@@ -94,7 +97,9 @@ else
         hl.monitor({ output = EXT, mode = "preferred", position = "0x0", scale = "1.0", mirror = LAPTOP })
     elseif layout == "ext_left" then
         hl.monitor({ output = EXT, mode = "preferred", position = "auto-left", scale = "1.0" })
-    else -- laptop_left (default)
+    elseif layout == "ext_above" then -- default: one external sits above the laptop
+        hl.monitor({ output = EXT, mode = "preferred", position = "auto-center-up", scale = "1.0" })
+    else -- laptop_left
         hl.monitor({ output = EXT, mode = "preferred", position = "auto-right", scale = "1.0" })
     end
 end
@@ -188,6 +193,12 @@ hl.config({
     },
     dwindle = {
         preserve_split = true,
+    },
+    -- X11 apps (ONLYOFFICE ships an X11-only Qt 5.9) were bitmap-upscaled on
+    -- eDP-1 (scale 1.2) and looked blurry. Render them 1:1 instead: sharp on
+    -- every monitor, a little smaller on the laptop panel.
+    xwayland = {
+        force_zero_scaling = true,
     },
     misc = {
         disable_hyprland_logo = true,
@@ -324,6 +335,8 @@ hl.on("hyprland.start", function()
     -- Wallpaper (static layer; see ~/.config/hyprlax/hyprlax.toml)
     hl.exec_cmd("hyprlax -c ~/.config/hyprlax/hyprlax.toml")
     hl.exec_cmd("hypridle")
+    -- tracks the most recently active MPRIS player so media keys hit the right one
+    hl.exec_cmd("playerctld daemon")
     hl.exec_cmd("~/.config/hypr/scripts/monitor-restore.sh")
     hl.exec_cmd("~/.config/hypr/scripts/wallpaper-rotate.sh")
     hl.exec_cmd("~/.config/hypr/scripts/monitor-watch.sh")
@@ -375,6 +388,16 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 -- raise back down to 100% even if volume had been set higher elsewhere.
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 2 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
+
+-- Media keys (playerctl; playerctld picks the most recently active player)
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
+hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("SUPER + ALT + bracketright", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+hl.bind("SUPER + ALT + bracketleft", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 
 -- Monitor switcher
 hl.bind(mod .. " + P", hl.dsp.exec_cmd("~/.config/hypr/scripts/monitor-switch.sh"))
@@ -432,6 +455,9 @@ hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd("~/.config/hypr/scripts/hyprsunset.
 
 -- File manager
 hl.bind("SUPER + E", hl.dsp.exec_cmd("nemo"))
+
+-- Copilot key (emits Super+Shift+F23) -> Claude desktop (focus or launch)
+hl.bind("SUPER + SHIFT + code:201", hl.dsp.exec_cmd("~/.config/hypr/scripts/claude.sh"))
 
 -- amane menu bar: frosted glass behind its translucent fill
 hl.layer_rule({
